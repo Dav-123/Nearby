@@ -46,13 +46,14 @@ export default function ListingDetailScreen() {
   const isMine = listing.seller_device_id === currentUser?.id;
 
   async function handleMessage() {
+    if (!listing) return;
     const chat = await getOrCreateChat(listing.seller_device_id, null, 'direct');
     await loadChats();
     router.push(`/chat/${chat.id}`);
   }
 
   async function handlePay() {
-    if (!currentUser || isMine) return;
+    if (!listing || !currentUser || isMine) return;
     setPaying(true);
     try {
       await createTransaction({

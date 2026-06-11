@@ -155,7 +155,7 @@ export default function PermissionGate({ children }: Props) {
         next.nearby    = 'asking';
         setStatuses({ ...next });
 
-        const results = await PermissionsAndroid.requestMultiple(blePerms as any);
+        const results: Record<string, string> = await PermissionsAndroid.requestMultiple(blePerms as any);
 
         const nearbyPermName = 'android.permission.NEARBY_WIFI_DEVICES';
         const btPerms = blePerms.filter((p) => p !== nearbyPermName);

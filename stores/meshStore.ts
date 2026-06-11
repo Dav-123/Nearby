@@ -126,7 +126,7 @@ export const useMeshStore = create<MeshState>((set, get) => ({
 
       let sent = false;
 
-      if (queued.packet.auto_relay) {
+      if (queued.packet.packet_type === 'message' && queued.packet.auto_relay) {
         await broadcastPacket(queued.packet);
         sent = true;
       } else if (queued.recipient_device_id) {

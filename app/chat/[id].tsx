@@ -85,7 +85,7 @@ export default function ChatScreen() {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace('/tabs');
+      router.replace('/(tabs)');
     }
   }
 
@@ -304,7 +304,7 @@ export default function ChatScreen() {
             {chat?.peer_device_id && (
               <TouchableOpacity
                 style={[styles.menuItem, { borderBottomColor: colors.outlineVariant + '22' }]}
-                onPress={() => { setMenuVisible(false); router.push(`/profile/${chat.peer_device_id}`); }}
+                onPress={() => { setMenuVisible(false); router.push({ pathname: '/profile/[deviceId]', params: { deviceId: chat.peer_device_id } }); }}
               >
                 <Ionicons name="person-outline" size={18} color={colors.onSurface} />
                 <Text style={[styles.menuItemText, { color: colors.onSurface, fontSize: fontSize.bodyLg }]}>

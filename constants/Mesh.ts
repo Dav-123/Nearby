@@ -20,6 +20,7 @@ export const MAX_RECONNECT_ATTEMPTS = 5;
 export const RECONNECT_BACKOFF_BASE_MS = 1000;
 export const SCAN_TIMEOUT_MS = 30000;
 
+export const MAX_SEEN_CACHE_SIZE = 1000;
 export const DEVICE_ID_PREFIX = 'BCHAT_';
 export const APP_VERSION = '1.0.0';
 export const PROTOCOL_VERSION = 'V1';

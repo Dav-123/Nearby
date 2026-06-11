@@ -84,8 +84,11 @@ export async function processIncomingPacket(
     const isChannel =
       packet.packet_type === 'message' && packet.channel_name !== null;
 
+    // auto_relay only applies to message packets
+    const shouldAutoRelay = packet.packet_type === 'message' && packet.auto_relay;
+
     // Always relay broadcasts, channels, and messages not yet at destination
-    if (packet.auto_relay || isChannel || !isAddressedToMe) {
+    if (shouldAutoRelay || isChannel || !isAddressedToMe) {
       const relayPacket: MeshPacket = {
         ...packet,
         sender_device_id: localDeviceId,

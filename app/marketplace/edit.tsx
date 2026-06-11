@@ -90,7 +90,7 @@ export default function EditListingScreen() {
   }
 
   async function handleSave() {
-    if (!validate() || !currentUser) return;
+    if (!validate() || !currentUser || !original) return;
     setLoading(true);
     try {
       const updated: MarketplaceListing = {

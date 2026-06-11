@@ -101,9 +101,9 @@ export default function PeerProfileScreen() {
               </Text>
             </View>
           )}
-          {device?.bio && (
+          {(device as any)?.bio && (
             <Text style={[styles.bio, { color: colors.onSurfaceVariant, fontSize: fontSize.bodyMd }]}>
-              {device.bio}
+              {(device as any).bio}
             </Text>
           )}
         </View>
@@ -122,7 +122,7 @@ export default function PeerProfileScreen() {
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.ctaBtn, { backgroundColor: colors.surfaceContainerHigh, borderRadius: radius.xl }]}
-            onPress={() => router.push('/tabs/market')}
+            onPress={() => router.push('/(tabs)/market')}
             activeOpacity={0.85}
           >
             <Ionicons name="storefront-outline" size={18} color={colors.onSurface} />
@@ -160,7 +160,7 @@ export default function PeerProfileScreen() {
               { icon: 'hardware-chip-outline', label: 'Device',       value: 'Mesh Node' },
               { icon: 'radio-outline',         label: 'Last Seen',    value: device ? `${Math.round((Date.now() - device.last_seen) / 60000)}m ago` : 'Unknown' },
               { icon: 'git-merge-outline',     label: 'Hop Distance', value: device?.hop_distance === 0 ? 'Direct' : `${device?.hop_distance} hops` },
-              { icon: 'finger-print-outline',  label: 'Public Key',   value: device?.public_key?.substring(0, 12) + '...' ?? 'N/A' },
+              { icon: 'finger-print-outline',  label: 'Public Key',   value: (device?.public_key?.substring(0, 12) ?? 'N/A') + '...' },
             ].map((spec, i, arr) => (
               <View key={spec.label} style={[styles.specRow, { borderBottomWidth: i < arr.length - 1 ? 1 : 0, borderBottomColor: colors.outlineVariant + '1A' }]}>
                 <View style={[styles.specIcon, { backgroundColor: colors.surfaceVariant + '55', borderRadius: radius.lg }]}>

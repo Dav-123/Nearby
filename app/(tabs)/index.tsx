@@ -120,7 +120,7 @@ export default function HomeScreen() {
   {/* Profile button */}
   <TouchableOpacity
     style={[styles.iconBtn, { backgroundColor: colors.surfaceContainerLow }]}
-    onPress={() => router.push('/tabs/profile')}
+    onPress={() => router.push('/(tabs)/profile')}
   >
     <Ionicons name="settings-outline" size={20} color={colors.onSurface} />
   </TouchableOpacity>

@@ -548,6 +548,7 @@ export default function CreateListingScreen() {
 }
 
 const styles = StyleSheet.create({
+  errorText: { fontSize: 13, fontWeight: '500', marginTop: 4 },
   container: { gap: 20 },
   headerRow: {
     flexDirection: 'row',

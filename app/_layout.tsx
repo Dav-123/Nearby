@@ -55,11 +55,11 @@ function InnerLayout() {
   useEffect(() => {
     if (!isLoaded || !appReady) return;
     const inAuth = segments[0] === 'auth';
-    const authScreen = segments[1] as string;
+    const authScreen = (segments as readonly string[]).slice(1)[0] ?? '';
     // Allow journey screen even when user exists (shown right after profile setup)
     const allowedWithUser = authScreen === 'journey';
     if (!currentUser && !inAuth) router.replace('/auth/splash');
-    else if (currentUser && inAuth && !allowedWithUser) router.replace('/tabs');
+    else if (currentUser && inAuth && !allowedWithUser) router.replace('/(tabs)');
   }, [currentUser, isLoaded, appReady, segments]);
 
   // ── Start mesh when user is ready ──────────────────────────────────────────
