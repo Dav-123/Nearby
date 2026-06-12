@@ -14,7 +14,7 @@ const JOURNEYS = [
     badge: 'Node Active',
     title: 'Chat Nearby Users',
     description: 'Discover and message people nearby over encrypted peer-to-peer protocols.',
-    route: '/auth/sign-in' as const,
+    route: '/(tabs)' as const,
   },
   {
     key: 'market',
@@ -22,7 +22,7 @@ const JOURNEYS = [
     badge: 'Local Mesh',
     title: 'Explore Marketplace',
     description: 'See what people around you are listing for exchange or local services.',
-    route: '/auth/sign-in' as const,
+    route: '/(tabs)' as const,
   },
 ];
 
@@ -33,7 +33,7 @@ export default function JourneyScreen() {
   const [currentIndex, setCurrentIndex] = useState(0);
 
   const handleSelect = (route: string) => {
-    router.push(route as any);
+    router.replace(route as any);
   };
 
   return (
@@ -227,3 +227,4 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
 });
+

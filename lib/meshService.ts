@@ -1,222 +1,278 @@
-import { Platform, AppState, AppStateStatus } from 'react-native';
+/**
+ * meshService.ts — expo-nearby-connections (DEBUG + FIXED)
+ */
+
+import { Platform } from 'react-native';
 import { MeshPacket, Peer } from '../types';
+import { buildDeviceInfoPacket } from './gossipEngine';
 
 let NC: any = null;
+
 if (Platform.OS === 'android') {
-  try { NC = require('expo-nearby-connections'); } catch { NC = null; }
+  try {
+    NC = require('expo-nearby-connections');
+    console.log('🔥 [NC] module loaded');
+  } catch (e) {
+    console.log('❌ [NC] failed to load:', e);
+    NC = null;
+  }
 }
 
-type PeerHandler     = (peer: Peer)   => void;
-type PeerLostHandler = (id: string)   => void;
-type MessageHandler  = (p: MeshPacket, from: string) => void;
-type StatusHandler   = (s: 'scanning' | 'advertising' | 'connected' | 'offline') => void;
+type PeerHandler = (peer: Peer) => void;
+type PeerLostHandler = (id: string) => void;
+type MessageHandler = (p: MeshPacket, from: string) => void;
+type StatusHandler = (s: 'scanning' | 'advertising' | 'connected' | 'offline') => void;
 
-// ─── Shared service identifier ────────────────────────────────────────────────
-// CRITICAL: This string MUST be identical on every device running the app.
-// It is how Nearby Connections matches advertisers <-> discoverers.
-// (Previously this was set to `localDeviceId`, which is unique PER DEVICE —
-// so two phones were each advertising/discovering their own private "channel"
-// and could never see each other. That was the reason scanning never found peers.)
-const MESH_SERVICE_ID = 'ng.bchat.mesh.v1';
+export const MESH_SERVICE_ID = 'ng.bchat.mesh.v1';
 
-// ─── State ─────────────────────────────────────────────────────────────────────
-// Key: endpointId (NC internal id)   Value: Peer (contains our bchat device_id)
-const peerMap         = new Map<string, Peer>();
-const reconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
-let isRunning         = false;
-let localDeviceId     = '';
-let localUsername     = '';
-let localPublicKey    = '';
+const peerMap = new Map<string, Peer>();
+const listenerHandles: Array<{ remove: () => void }> = [];
 
-let cbPeerFound: PeerHandler     | null = null;
-let cbPeerLost:  PeerLostHandler | null = null;
-let cbMessage:   MessageHandler  | null = null;
-let cbStatus:    StatusHandler   | null = null;
+let isRunning = false;
 
-// ─── Init ─────────────────────────────────────────────────────────────────────
+let localDeviceId = '';
+let localUsername = '';
+let localPublicKey = '';
+let localAvatarUri: string | null = null;
 
-export function initMeshService(deviceId: string, username: string, publicKey = '') {
-  localDeviceId  = deviceId;
-  localUsername  = username;
+let cbPeerFound: PeerHandler | null = null;
+let cbPeerLost: PeerLostHandler | null = null;
+let cbMessage: MessageHandler | null = null;
+let cbStatus: StatusHandler | null = null;
+
+// ───────── INIT ─────────
+export function initMeshService(
+  deviceId: string,
+  username: string,
+  publicKey = '',
+  avatarUri: string | null = null
+) {
+  console.log('🟡 [initMeshService]', { deviceId, username, publicKey, avatarUri });
+
+  localDeviceId = deviceId;
+  localUsername = username;
   localPublicKey = publicKey;
+  localAvatarUri = avatarUri;
 }
 
-// ─── Start ────────────────────────────────────────────────────────────────────
-
+// ───────── START ─────────
 export async function startMeshService(
   onPeerFound: PeerHandler,
-  onPeerLost:  PeerLostHandler,
-  onMessage:   MessageHandler,
-  onStatus:    StatusHandler
+  onPeerLost: PeerLostHandler,
+  onMessage: MessageHandler,
+  onStatus: StatusHandler
 ): Promise<void> {
-  if (Platform.OS !== 'android' || !NC) { onStatus('offline'); return; }
-  if (isRunning) return;
+
+  console.log('🚀 [startMeshService] called');
+
+  if (Platform.OS !== 'android') {
+    console.log('❌ [startMeshService] not android');
+    onStatus('offline');
+    return;
+  }
+
+  if (!NC) {
+    console.log('❌ [startMeshService] NC missing');
+    onStatus('offline');
+    return;
+  }
+
+  if (isRunning) {
+    console.log('⚠️ [startMeshService] already running');
+    return;
+  }
 
   cbPeerFound = onPeerFound;
-  cbPeerLost  = onPeerLost;
-  cbMessage   = onMessage;
-  cbStatus    = onStatus;
+  cbPeerLost = onPeerLost;
+  cbMessage = onMessage;
+  cbStatus = onStatus;
+
+  const STRATEGY = 1; // P2P_CLUSTER
 
   try {
-    // Advertise our presence to nearby scanners using a SHARED service id.
-    // Our actual identity (device_id/username/public_key) rides along as
-    // the endpointInfo payload, which is what onEndpointFoundListener parses.
-    await NC.startAdvertisingAsync(
-      MESH_SERVICE_ID,
-      JSON.stringify({ username: localUsername, device_id: localDeviceId, public_key: localPublicKey }),
-      'P2P_CLUSTER'
-    );
-    onStatus('advertising');
+    // ───── ADVERTISE ─────
+    console.log('📡 [NC] startAdvertise...');
+    await NC.startAdvertise(MESH_SERVICE_ID, STRATEGY);
+    console.log('✅ [NC] advertising started');
 
-    // Also discover peers ourselves — must search for the SAME service id
-    // every device advertises under, not our own device id.
-    await NC.startDiscoveryAsync(MESH_SERVICE_ID, 'P2P_CLUSTER');
+    cbStatus?.('advertising');
+
+    // ───── DISCOVERY ─────
+    console.log('🔍 [NC] startDiscovery...');
+    await NC.startDiscovery(MESH_SERVICE_ID, STRATEGY);
+    console.log('✅ [NC] discovery started');
+
+    cbStatus?.('scanning');
     isRunning = true;
-    onStatus('scanning');
 
-    // ── EndpointFound: peer is visible, attempt connection ───────────────────
-    NC.addOnEndpointFoundListener((event: any) => {
-      const endpointId = event.endpointId as string;
-      let info: any = {};
-      try { info = JSON.parse(event.endpointInfo ?? '{}'); } catch {}
+    // ───── PEER FOUND ─────
+    const h1 = NC.onPeerFound((event: any) => {
+      console.log('👀 [PeerFound]', event);
+
+      const peerId = event.peerId || event.endpointId;
+      const name = event.name || peerId;
 
       const peer: Peer = {
-        device_id:       info.device_id ?? endpointId,
-        username:        info.username  ?? endpointId,
-        avatar_uri:      null,
+        device_id: peerId,
+        username: name,
+        avatar_uri: null,
         signal_strength: null,
-        hop_distance:    0,
+        hop_distance: 0,
         connection_type: 'nearby',
-        is_connected:    false,       // not yet connected — just found
-        last_seen:       Date.now(),
-        public_key:      info.public_key ?? null,
+        is_connected: false,
+        last_seen: Date.now(),
+        public_key: null,
       };
-      // Insert into map BEFORE connection attempt so broadcastToAllNearby can reach it
-      peerMap.set(endpointId, peer);
+
+      peerMap.set(peerId, peer);
+
+      console.log('➕ [PeerAdded]', peer);
+
       cbPeerFound?.(peer);
-      _connect(endpointId);
+
+      _connect(peerId);
     });
 
-    // ── EndpointLost ────────────────────────────────────────────────────────
-    NC.addOnEndpointLostListener((event: any) => {
-      const peer = peerMap.get(event.endpointId);
+    listenerHandles.push(h1);
+
+    // ───── PEER LOST ─────
+    const h2 = NC.onPeerLost((event: any) => {
+      console.log('💀 [PeerLost]', event);
+
+      const id = event.peerId || event.endpointId;
+      const peer = peerMap.get(id);
+
       if (peer) cbPeerLost?.(peer.device_id);
-      peerMap.delete(event.endpointId);
-      _scheduleReconnect(event.endpointId);
+
+      peerMap.delete(id);
     });
 
-    // ── ConnectionResult ────────────────────────────────────────────────────
-    NC.addOnConnectionResultListener((event: any) => {
-      if (event.isSuccess) {
-        const existing = peerMap.get(event.endpointId);
-        if (existing) {
-          const updated = { ...existing, is_connected: true };
-          peerMap.set(event.endpointId, updated);
-          cbPeerFound?.(updated); // re-emit with is_connected:true so store updates
-        }
-        cbStatus?.('connected');
-        _clearTimer(event.endpointId);
+    listenerHandles.push(h2);
+
+    // ───── CONNECTED ─────
+    const h3 = NC.onConnected((event: any) => {
+      console.log('🤝 [Connected]', event);
+
+      const id = event.peerId || event.endpointId;
+
+      const existing = peerMap.get(id);
+      if (existing) {
+        const updated = { ...existing, is_connected: true };
+        peerMap.set(id, updated);
+
+        console.log('✅ [PeerConnected]', updated);
+
+        cbPeerFound?.(updated);
+
+        _sendDeviceInfo(id);
       }
+
+      cbStatus?.('connected');
     });
 
-    // ── Payload received ────────────────────────────────────────────────────
-    NC.addOnPayloadReceivedListener((event: any) => {
+    listenerHandles.push(h3);
+
+    // ───── MESSAGE ─────
+    const h4 = NC.onTextReceived((event: any) => {
+      console.log('📩 [MessageReceived]', event);
+
       try {
-        const raw    = typeof event.payload === 'string' ? event.payload : JSON.stringify(event.payload);
-        const packet = JSON.parse(raw) as MeshPacket;
-        const peer   = peerMap.get(event.endpointId);
-        cbMessage?.(packet, peer?.device_id ?? event.endpointId);
+        const packet = JSON.parse(event.text);
+        const from = event.peerId || event.endpointId;
+
+        cbMessage?.(packet, from);
       } catch (e) {
-        console.warn('[Nearby] bad payload:', e);
+        console.log('❌ [BadMessage]', e);
       }
     });
+
+    listenerHandles.push(h4);
 
   } catch (e: any) {
-    console.warn('[Nearby] start failed:', e?.message ?? e, e?.code ? `(code: ${e.code})` : '');
+    console.log('🔥 [MESH START ERROR]', {
+      message: e?.message,
+      code: e?.code,
+      stack: e?.stack,
+      raw: e,
+    });
+
+    cbStatus?.('offline');
     isRunning = false;
-    onStatus('offline');
   }
 }
 
-// ─── Connect ──────────────────────────────────────────────────────────────────
+// ───────── CONNECT ─────────
+async function _connect(peerId: string) {
+  console.log('🔗 [ConnectAttempt]', peerId);
 
-async function _connect(endpointId: string): Promise<void> {
-  if (!NC) return;
   try {
-    await NC.requestConnectionAsync(localDeviceId, endpointId);
-    await NC.acceptConnectionAsync(endpointId);
+    await NC.requestConnection(peerId);
+    await NC.acceptConnection(peerId);
+
+    console.log('✅ [ConnectSuccess]', peerId);
   } catch (e) {
-    console.warn('[Nearby] connect failed:', endpointId, (e as any)?.message);
-    // Peer stays in map as is_connected:false, will retry
-    _scheduleReconnect(endpointId);
+    console.log('❌ [ConnectFail]', peerId, e);
   }
 }
 
-// ─── Reconnect ────────────────────────────────────────────────────────────────
+// ───────── DEVICE INFO ─────────
+async function _sendDeviceInfo(peerId: string) {
+  console.log('📤 [SendDeviceInfo]', peerId);
 
-function _scheduleReconnect(endpointId: string) {
-  _clearTimer(endpointId);
-  let attempt = 0;
-  const retry = () => {
-    if (attempt >= 5 || !isRunning) return;
-    attempt++;
-    const delay = Math.min(1_000 * 2 ** attempt, 30_000);
-    const t = setTimeout(() => {
-      if (!peerMap.has(endpointId)) return; // already gone
-      const peer = peerMap.get(endpointId);
-      if (!peer?.is_connected) _connect(endpointId);
-    }, delay);
-    reconnectTimers.set(endpointId, t);
-  };
-  retry();
-}
-
-function _clearTimer(id: string) {
-  const t = reconnectTimers.get(id);
-  if (t) { clearTimeout(t); reconnectTimers.delete(id); }
-}
-
-// ─── Send ─────────────────────────────────────────────────────────────────────
-
-export async function sendToNearbyPeer(endpointId: string, packet: MeshPacket): Promise<boolean> {
-  if (!NC || Platform.OS !== 'android') return false;
   try {
-    await NC.sendPayloadAsync(endpointId, JSON.stringify(packet));
+    const packet = buildDeviceInfoPacket({
+      id: localDeviceId,
+      username: localUsername,
+      avatar_uri: localAvatarUri,
+      public_key: localPublicKey,
+    });
+
+    await NC.sendText(peerId, JSON.stringify(packet));
+
+    console.log('✅ [DeviceInfoSent]', peerId);
+  } catch (e) {
+    console.log('❌ [DeviceInfoFail]', peerId, e);
+  }
+}
+
+// ───────── SEND MESSAGE ─────────
+export async function sendToNearbyPeer(peerId: string, packet: MeshPacket) {
+  console.log('📤 [SendMessage]', peerId, packet);
+
+  try {
+    await NC.sendText(peerId, JSON.stringify(packet));
     return true;
   } catch (e) {
-    console.warn('[Nearby] send failed:', endpointId, (e as any)?.message);
+    console.log('❌ [SendFail]', peerId, e);
     return false;
   }
 }
 
-export async function broadcastToAllNearby(packet: MeshPacket, excludeDeviceId?: string): Promise<void> {
-  if (!NC || Platform.OS !== 'android') return;
-  const tasks: Promise<boolean>[] = [];
-  peerMap.forEach((peer, endpointId) => {
-    // Exclude by bchat device_id
-    if (peer.device_id === excludeDeviceId) return;
-    // Only send to connected peers (is_connected:true)
-    if (!peer.is_connected) return;
-    tasks.push(sendToNearbyPeer(endpointId, packet));
-  });
-  await Promise.allSettled(tasks);
-}
+// ───────── STOP ─────────
+export async function stopMeshService() {
+  console.log('🛑 [stopMeshService]');
 
-// ─── Stop ─────────────────────────────────────────────────────────────────────
+  try {
+    NC.stopAdvertise();
+    NC.stopDiscovery();
+  } catch (e) {
+    console.log('❌ [StopError]', e);
+  }
 
-export async function stopMeshService(): Promise<void> {
-  if (!NC || Platform.OS !== 'android') return;
-  isRunning = false;
-  try { await NC.stopAdvertisingAsync(); }  catch {}
-  try { await NC.stopDiscoveryAsync(); }    catch {}
-  reconnectTimers.forEach(t => clearTimeout(t));
-  reconnectTimers.clear();
+  listenerHandles.forEach(h => h.remove?.());
+  listenerHandles.length = 0;
+
   peerMap.clear();
+  isRunning = false;
+
+  console.log('🧹 [MeshStopped]');
 }
 
-// ─── Accessors ────────────────────────────────────────────────────────────────
+// ───────── HELPERS ─────────
+export function isMeshAvailable() {
+  return Platform.OS === 'android' && !!NC;
+}
 
 export function getNearbyConnectedPeers(): Peer[] {
   return Array.from(peerMap.values()).filter(p => p.is_connected);
 }
-export function isMeshAvailable(): boolean { return Platform.OS === 'android' && NC !== null; }

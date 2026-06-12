@@ -45,7 +45,7 @@ export default function ProfileSetupScreen() {
     try {
       const user = await createNewUser({ username: username.trim(), email: '', bio: bio.trim(), avatar_uri: avatarUri });
       await saveUser(user);
-      router.replace('/(tabs)');
+      router.replace('/auth/journey');
     } catch {
       setError('Setup failed. Please try again.');
     } finally {

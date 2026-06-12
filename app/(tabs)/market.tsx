@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,7 @@ import {
   TextInput,
   ScrollView,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../constants/Theme';
@@ -31,16 +31,27 @@ export default function MarketScreen() {
   const { colors, spacing, radius, fontSize } = useTheme();
   const insets = useSafeAreaInsets();
 
-  const { listings, loadListings, isLoading, setSearchQuery, setFilter, getFilteredListings, activeFilter, searchQuery } =
-    useMarketplaceStore();
+  const {
+    listings,
+    loadListings,
+    isLoading,
+    setSearchQuery,
+    setFilter,
+    getFilteredListings,
+    activeFilter,
+    searchQuery,
+  } = useMarketplaceStore();
   const { peers } = useMeshStore();
 
   const connectedCount = peers.filter((p) => p.is_connected).length;
   const filtered = getFilteredListings();
 
-  useEffect(() => {
-    loadListings();
-  }, []);
+  // FIX: useFocusEffect now imported from expo-router, not @react-navigation/native
+  useFocusEffect(
+    useCallback(() => {
+      loadListings();
+    }, [loadListings])
+  );
 
   function openListing(l: MarketplaceListing) {
     router.push(`/marketplace/${l.id}`);
@@ -72,10 +83,7 @@ export default function MarketScreen() {
             </Text>
           </View>
           <TouchableOpacity
-            style={[
-              styles.createBtn,
-              { backgroundColor: colors.primaryContainer, borderRadius: radius.lg },
-            ]}
+            style={[styles.createBtn, { backgroundColor: colors.primaryContainer, borderRadius: radius.lg }]}
             onPress={openNewListing}
             activeOpacity={0.85}
           >
@@ -90,7 +98,11 @@ export default function MarketScreen() {
         <View
           style={[
             styles.peerPill,
-            { backgroundColor: colors.primaryContainer + '22', borderRadius: radius.full, borderColor: colors.outlineVariant + '44' },
+            {
+              backgroundColor: colors.primaryContainer + '22',
+              borderRadius: radius.full,
+              borderColor: colors.outlineVariant + '44',
+            },
           ]}
         >
           <View style={[styles.peerDot, { backgroundColor: colors.statusConnected }]} />
@@ -173,10 +185,7 @@ export default function MarketScreen() {
         keyExtractor={(l) => l.id}
         numColumns={2}
         columnWrapperStyle={styles.row}
-        contentContainerStyle={[
-          styles.listContent,
-          { paddingBottom: insets.bottom + 24 },
-        ]}
+        contentContainerStyle={[styles.listContent, { paddingBottom: insets.bottom + 24 }]}
         showsVerticalScrollIndicator={false}
         renderItem={({ item }) => (
           <View style={styles.cardWrap}>
@@ -190,15 +199,11 @@ export default function MarketScreen() {
               No listings yet
             </Text>
             <Text style={[styles.emptyBody, { color: colors.onSurfaceVariant, fontSize: fontSize.bodyMd }]}>
-              Listings from nearby devices propagate
-              automatically via the mesh network.
+              Listings from nearby devices propagate automatically via the mesh network.
               Be the first to post one.
             </Text>
             <TouchableOpacity
-              style={[
-                styles.emptyBtn,
-                { backgroundColor: colors.primaryContainer, borderRadius: radius.lg },
-              ]}
+              style={[styles.emptyBtn, { backgroundColor: colors.primaryContainer, borderRadius: radius.lg }]}
               onPress={openNewListing}
               activeOpacity={0.85}
             >
@@ -215,76 +220,28 @@ export default function MarketScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: {
-    gap: 10,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-  },
-  headerTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { fontWeight: '700' },
-  createBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  createText: { fontWeight: '600' },
-  peerPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    alignSelf: 'flex-start',
-    borderWidth: 1,
-  },
-  peerDot: { width: 6, height: 6, borderRadius: 3 },
-  peerText: { fontWeight: '600', letterSpacing: 0.8, textTransform: 'uppercase' },
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderWidth: 1,
-  },
+  container:   { flex: 1 },
+  header:      { gap: 10, paddingBottom: 12, borderBottomWidth: 1 },
+  headerTop:   { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  headerLeft:  { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  title:       { fontWeight: '700' },
+  createBtn:   { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 8 },
+  createText:  { fontWeight: '600' },
+  peerPill:    { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 4, alignSelf: 'flex-start', borderWidth: 1 },
+  peerDot:     { width: 6, height: 6, borderRadius: 3 },
+  peerText:    { fontWeight: '600', letterSpacing: 0.8, textTransform: 'uppercase' },
+  searchRow:   { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1 },
   searchInput: { flex: 1, padding: 0 },
-  filterScroll: { marginHorizontal: -16 },
-  filterRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16 },
-  filterChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderWidth: 1,
-  },
-  filterText: { fontWeight: '500' },
+  filterScroll:{ marginHorizontal: -16 },
+  filterRow:   { flexDirection: 'row', gap: 8, paddingHorizontal: 16 },
+  filterChip:  { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderWidth: 1 },
+  filterText:  { fontWeight: '500' },
   listContent: { paddingHorizontal: 12, paddingTop: 12, gap: 10 },
-  row: { gap: 10 },
-  cardWrap: { flex: 1 },
-  empty: {
-    alignItems: 'center',
-    paddingTop: 64,
-    paddingHorizontal: 32,
-    gap: 12,
-  },
-  emptyTitle: { fontWeight: '600', marginTop: 8 },
-  emptyBody: { textAlign: 'center', lineHeight: 22 },
-  emptyBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    marginTop: 8,
-  },
-  emptyBtnText: { fontWeight: '600' },
+  row:         { gap: 10 },
+  cardWrap:    { flex: 1 },
+  empty:       { alignItems: 'center', paddingTop: 64, paddingHorizontal: 32, gap: 12 },
+  emptyTitle:  { fontWeight: '600', marginTop: 8 },
+  emptyBody:   { textAlign: 'center', lineHeight: 22 },
+  emptyBtn:    { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 20, paddingVertical: 12, marginTop: 8 },
+  emptyBtnText:{ fontWeight: '600' },
 });

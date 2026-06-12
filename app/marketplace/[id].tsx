@@ -26,7 +26,7 @@ export default function ListingDetailScreen() {
   const { colors, spacing, radius, fontSize } = useTheme();
   const insets  = useSafeAreaInsets();
 
-  const { listings } = useMarketplaceStore();
+  const { listings, loadListings } = useMarketplaceStore();
   const { currentUser } = useAuthStore();
   const { loadChats } = useChatStore();
   const { createTransaction } = useLedgerStore();
@@ -34,11 +34,41 @@ export default function ListingDetailScreen() {
 
   const listing = listings.find(l => l.id === id);
   const [paying, setPaying] = useState(false);
+  const [notFound, setNotFound] = useState(false);
+
+  useEffect(() => {
+    if (listing) return;
+    // Listing not in store yet (e.g. just created) — refresh once, then
+    // give up gracefully instead of spinning forever.
+    let cancelled = false;
+    loadListings().finally(() => {
+      if (!cancelled) setNotFound(true);
+    });
+    return () => { cancelled = true; };
+  }, [id, listing]);
 
   if (!listing) {
     return (
       <View style={[styles.centered, { backgroundColor: colors.surface }]}>
-        <ActivityIndicator color={colors.primary} />
+        {notFound ? (
+          <>
+            <Ionicons name="alert-circle-outline" size={32} color={colors.onSurfaceVariant} />
+            <Text style={[styles.notFoundText, { color: colors.onSurfaceVariant, fontSize: fontSize.bodyLg }]}>
+              Listing not found.
+            </Text>
+            <TouchableOpacity
+              style={[styles.notFoundBtn, { backgroundColor: colors.primaryContainer, borderRadius: radius.lg }]}
+              onPress={() => router.back()}
+              activeOpacity={0.85}
+            >
+              <Text style={[styles.actionText, { color: colors.onPrimary, fontSize: fontSize.bodyMd }]}>
+                Go back
+              </Text>
+            </TouchableOpacity>
+          </>
+        ) : (
+          <ActivityIndicator color={colors.primary} />
+        )}
       </View>
     );
   }
@@ -265,7 +295,9 @@ export default function ListingDetailScreen() {
 
 const styles = StyleSheet.create({
   root:            { flex: 1 },
-  centered:        { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  centered:        { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12 },
+  notFoundText:    { fontWeight: '500' },
+  notFoundBtn:     { paddingHorizontal: 20, paddingVertical: 12 },
   header:          { borderBottomWidth: 1 },
   headerInner:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   backBtn:         { width: 32, height: 32, justifyContent: 'center' },

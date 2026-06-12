@@ -40,28 +40,28 @@ export default function SplashScreen() {
     <View style={[styles.root, { backgroundColor: colors.primaryContainer, paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       {/* Fingerprint watermark */}
       <View style={styles.watermark} pointerEvents="none">
-        <Ionicons name="finger-print-outline" size={width * 0.85} color={'#FFFFFF'} style={{ opacity: 0.03 }} />
+        <Ionicons name="finger-print-outline" size={width * 0.85} color={colors.onPrimaryContainer} style={{ opacity: 0.03 }} />
       </View>
 
       <Animated.View style={[styles.hero, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
         {/* Radar rings */}
         <View style={styles.radarWrap}>
-          <Animated.View style={[styles.ring, styles.ring2, { borderColor: colors.inversePrimary + '20', transform: [{ scale: pulse2 }] }]} />
-          <Animated.View style={[styles.ring, styles.ring1, { borderColor: colors.inversePrimary + '35', transform: [{ scale: pulse1 }] }]} />
+          <Animated.View style={[styles.ring, styles.ring2, { borderColor: colors.onPrimaryContainer + '20', transform: [{ scale: pulse2 }] }]} />
+          <Animated.View style={[styles.ring, styles.ring1, { borderColor: colors.onPrimaryContainer + '35', transform: [{ scale: pulse1 }] }]} />
           <View style={[styles.iconCircle, { backgroundColor: colors.primary + 'AA', borderRadius: radius.xl }]}>
             <Ionicons name="bluetooth" size={36} color={colors.inversePrimary} />
           </View>
         </View>
 
-        <Text style={[styles.appName, { color: colors.onPrimary, fontSize: fontSize.displayLg }]}>
+        <Text style={[styles.appName, { color: colors.onPrimaryContainer, fontSize: fontSize.displayLg }]}>
           B-chat
         </Text>
-        <Text style={[styles.tagline, { color: colors.inversePrimary, fontSize: fontSize.bodyLg }]}>
+        <Text style={[styles.tagline, { color: colors.onPrimaryContainer, fontSize: fontSize.bodyLg }]}>
           Offline Proximity Messenger
         </Text>
         <View style={[styles.protocolChip, { backgroundColor: colors.primary + '55', borderRadius: radius.full }]}>
           <View style={[styles.chipDot, { backgroundColor: colors.statusSearching }]} />
-          <Text style={[styles.chipText, { color: colors.inversePrimary, fontSize: fontSize.statusLabel }]}>
+          <Text style={[styles.chipText, { color: colors.onPrimaryContainer, fontSize: fontSize.statusLabel }]}>
             B-CHAT PROTOCOL V1.0  //  P2P ENABLED
           </Text>
         </View>
@@ -69,31 +69,20 @@ export default function SplashScreen() {
 
       <Animated.View style={[styles.bottom, { opacity: fadeAnim }]}>
         <TouchableOpacity
-          style={[styles.primaryBtn, { backgroundColor: colors.onPrimary, borderRadius: radius.lg }]}
-          onPress={() => router.push('/auth/journey')}
+          style={[styles.primaryBtn, { backgroundColor: colors.primary, borderRadius: radius.lg }]}
+          onPress={() => router.push('/auth/profile-setup')}
           activeOpacity={0.85}
         >
-          <Ionicons name="flash" size={18} color={colors.primaryContainer} />
-          <Text style={[styles.primaryBtnText, { color: colors.primaryContainer, fontSize: fontSize.headlineSm }]}>
+          <Ionicons name="flash" size={18} color={colors.onPrimary} />
+          <Text style={[styles.primaryBtnText, { color: colors.onPrimary, fontSize: fontSize.headlineSm }]}>
             Get Started
           </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[styles.secondaryBtn, { borderColor: colors.inversePrimary + '44', borderRadius: radius.lg }]}
-          onPress={() => router.push('/auth/sign-in')}
-          activeOpacity={0.85}
-        >
-          <Text style={[styles.secondaryBtnText, { color: colors.inversePrimary, fontSize: fontSize.bodyLg }]}>
-            Already have an account?{'  '}
-            <Text style={{ fontWeight: '700' }}>Sign In</Text>
-          </Text>
-        </TouchableOpacity>
-
         <View style={styles.iconRow}>
-          <Ionicons name="radio-outline"       size={18} color={colors.inversePrimary + '44'} />
-          <Ionicons name="git-network-outline" size={18} color={colors.inversePrimary + '44'} />
-          <Ionicons name="wifi-outline"        size={18} color={colors.inversePrimary + '44'} />
+          <Ionicons name="radio-outline"       size={18} color={colors.onPrimaryContainer + '44'} />
+          <Ionicons name="git-network-outline" size={18} color={colors.onPrimaryContainer + '44'} />
+          <Ionicons name="wifi-outline"        size={18} color={colors.onPrimaryContainer + '44'} />
         </View>
       </Animated.View>
     </View>
@@ -109,7 +98,7 @@ const styles = StyleSheet.create({
   ring1:        { width: 110, height: 110 },
   ring2:        { width: 140, height: 140 },
   iconCircle:   { width: 72, height: 72, justifyContent: 'center', alignItems: 'center' },
-  appName:      { fontWeight: '700', letterSpacing: -1, color: '#fff' },
+  appName:      { fontWeight: '700', letterSpacing: -1 },
   tagline:      { fontWeight: '500', textAlign: 'center' },
   protocolChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 5, marginTop: 4 },
   chipDot:      { width: 6, height: 6, borderRadius: 3 },
@@ -117,7 +106,5 @@ const styles = StyleSheet.create({
   bottom:       { paddingBottom: 32, gap: 12 },
   primaryBtn:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 16 },
   primaryBtnText: { fontWeight: '700' },
-  secondaryBtn: { borderWidth: 1, alignItems: 'center', paddingVertical: 14 },
-  secondaryBtnText: { fontWeight: '400', textAlign: 'center' },
   iconRow:      { flexDirection: 'row', justifyContent: 'center', gap: 24, marginTop: 4, opacity: 0.5 },
 });

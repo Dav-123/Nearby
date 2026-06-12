@@ -45,6 +45,10 @@ export const useMarketplaceStore = create<MarketplaceState>((set, get) => ({
     set((state) => ({
       listings: [listing, ...state.listings],
       myListings: [listing, ...state.myListings],
+      // Reset search/filter so a freshly created listing isn't hidden by
+      // whatever the user had active before tapping "List Item".
+      searchQuery: '',
+      activeFilter: 'newest',
     }));
 
     const packet = buildListingPacket(listing);
@@ -95,7 +99,7 @@ export const useMarketplaceStore = create<MarketplaceState>((set, get) => ({
     if (activeFilter === 'newest') {
       filtered.sort((a, b) => b.created_at - a.created_at);
     } else if (activeFilter === 'trending') {
-      filtered.sort((a, b) => a.hop_count - b.hop_count);
+      filtered.sort((a, b) => (b.created_at - a.created_at) || (a.hop_count - b.hop_count));
     } else if (activeFilter === 'nearby') {
       filtered.sort((a, b) => a.hop_count - b.hop_count);
     }

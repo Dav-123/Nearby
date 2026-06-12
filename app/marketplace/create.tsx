@@ -44,7 +44,7 @@ export default function CreateListingScreen() {
   const { colors, spacing, radius, fontSize } = useTheme();
   const insets  = useSafeAreaInsets();
   const { currentUser } = useAuthStore();
-  const { createListing } = useMarketplaceStore();
+  const { createListing, loadListings } = useMarketplaceStore();
   const { broadcastPacket } = useMeshStore();
 
   const [title,       setTitle]       = useState('');
@@ -139,7 +139,8 @@ export default function CreateListingScreen() {
       };
 
       await createListing(listing, broadcastPacket);
-      router.back();
+      await loadListings();
+      router.replace(`/marketplace/${listing.id}`);
     } catch (err) {
       setErrors({ submit: 'Failed to create listing. Please try again.' });
     } finally {
